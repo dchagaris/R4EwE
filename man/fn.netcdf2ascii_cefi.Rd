@@ -12,7 +12,8 @@ fn.netcdf2ascii_cefi(
   do.vars = NULL,
   make.monthly = TRUE,
   make.static = TRUE,
-  make.climatology = TRUE
+  make.climatology = TRUE,
+  bbox = NULL
 )
 }
 \arguments{
@@ -38,6 +39,9 @@ Ecospace basemap layer.}
 
 \item{make.climatology}{Logical.  TRUE (default) creates a 12-month climatology stack for
 each variable.}
+
+\item{bbox}{Numeric vector (W,E,S,N) giving the area to cut from the netcdf.  \code{NULL}
+(default) takes it from the extent of \code{depth}.}
 }
 \value{
 A series of ascii files saved in dir.stdriver directory.

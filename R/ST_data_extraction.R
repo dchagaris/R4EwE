@@ -43,7 +43,7 @@ fn.pull_glorys <- function(dir.out=dir.glorys,
   json.start = which(startsWith(raw.output,"{"))
   json.output = raw.output[json.start:length(raw.output)]
   json.str = paste(json.output, collapse = "\n")
-  json.data = fromJSON(json.str)
+  json.data = jsonlite::fromJSON(json.str)
   basetime = json.data$products$datasets[[1]]$versions[[1]]$parts[[1]]$services[[1]]$variables[[1]]$coordinates[[1]]$coordinate_unit
   basetime = as.Date(gsub("[A-Za-z()]", "", basetime))
   time.millisec = range(json.data$products$datasets[[1]]$versions[[1]]$parts[[1]]$services[[1]]$variables[[1]]$coordinates[[1]]$values[[1]])
@@ -83,7 +83,7 @@ fn.pull_glorys <- function(dir.out=dir.glorys,
   json.start = which(startsWith(raw.output,"{"))
   json.output = raw.output[json.start:length(raw.output)]
   json.str = paste(json.output, collapse = "\n")
-  json.data = fromJSON(json.str)
+  json.data = jsonlite::fromJSON(json.str)
   basetime = json.data$products$datasets[[1]]$versions[[1]]$parts[[1]]$services[[1]]$variables[[1]]$coordinates[[1]]$coordinate_unit
   basetime = as.Date(gsub("[A-Za-z()]", "", basetime))
   time.millisec = range(json.data$products$datasets[[1]]$versions[[1]]$parts[[1]]$services[[1]]$variables[[1]]$coordinates[[1]]$values[[1]])
@@ -486,7 +486,7 @@ fn.netcdf2ascii_glorys <- function(nc.files=list.files(dir.glorys,pattern=".nc$"
           
           #mean over water column----
           if(!nc.vars[v] %in% c('chl','no3','nppv','phyc')){
-            ras.m = mean(rast(brick1),na.rm=T)
+            ras.m = terra::mean(rast(brick1),na.rm=T)
             #ras.m = terra::weighted.mean(x=rast(brick1),w=zthickness, na.rm=T)
             ras.m = resample(ras.m,rast(depth))
             ras.m.filled <- fill_coastal_cells(ras.m)
@@ -664,7 +664,7 @@ fn.netcdf2ascii_glorys <- function(nc.files=list.files(dir.glorys,pattern=".nc$"
     
     #create static map s
     st.mean_yr1 = calc(st.stack[[1:12]],fun=mean,na.rm=T)
-    st.mean_allyrs = mean(st.stack,na.rm=T)
+    st.mean_allyrs = raster::mean(st.stack,na.rm=T)
     #st.mean_allyrs = calc(st.stack,fun=mean,na.rm=T)
     #st.mean_yr1 = mean(rast(st.stack[[1:12]]), na.rm=T)
     
@@ -710,28 +710,35 @@ fn.netcdf2ascii_glorys <- function(nc.files=list.files(dir.glorys,pattern=".nc$"
 #' @param file.cefivars Name of csv file to be created (or read) containing cefi variables. Default 
 #' is CEFI_vars.csv.
 #' @param region CEFI region nwa=northwest Atlantic, nep=northeast Pacific
+#' @param refresh Logical.  TRUE fetches the list from NOAA again and overwrites the saved csv.
+#'   FALSE (default) reads the saved csv when there is one, as before.  Either way a message
+#'   says which list is in use and when it was saved.
 #' @examples
 #' # example code:
 #' \dontrun{vars.cefi <- fn.get_cefi_vars(dir.cefi=dir.cefi, file.cefivars='CEFI_vars.csv', region='nwa')}
 #' @export
-fn.get_cefi_vars = function(dir.cefi=dir.cefi, file.cefivars='CEFI_vars.csv', region='nwa'){ 
-  if(!file.exists(file.path(dir.cefi,file.cefivars))){
+fn.get_cefi_vars = function(dir.cefi=dir.cefi, file.cefivars='CEFI_vars.csv', region='nwa', refresh=FALSE){ 
+  if(refresh | !file.exists(file.path(dir.cefi,file.cefivars))){
     #print("getting CEFI variable list");flush.consolse()
     if(region=='nwa'){
-      vars.hcast =  read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.hindcast.html")
-      vars.refore = read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.seasonal_reforecast.html")
-      vars.fore =   read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.seasonal_forecast.html")
-      vars.decade = read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.decadal_forecast.html")
+      vars.hcast =  rvest::read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.hindcast.html")
+      vars.refore = rvest::read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.seasonal_reforecast.html")
+      vars.fore =   rvest::read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.seasonal_forecast.html")
+      vars.decade = rvest::read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.decadal_forecast.html")
     }
-    vars.hcast = html_table(vars.hcast, fill=T)[[1]]
-    vars.refore = html_table(vars.refore, fill=T)[[1]]
-    vars.fore = html_table(vars.fore, fill=T)[[1]]
-    vars.decade = html_table(vars.decade, fill=T)[[1]]
+    vars.hcast = rvest::html_table(vars.hcast, fill=T)[[1]]
+    vars.refore = rvest::html_table(vars.refore, fill=T)[[1]]
+    vars.fore = rvest::html_table(vars.fore, fill=T)[[1]]
+    vars.decade = rvest::html_table(vars.decade, fill=T)[[1]]
     
     vars.cefi <- rbind(vars.hcast, vars.refore, vars.fore, vars.decade)
     write.csv(vars.cefi,file.path(dir.cefi,file.cefivars), row.names=F)
+    message("CEFI file list fetched from NOAA PSL now (", nrow(vars.cefi), " files) and saved to ", file.path(dir.cefi,file.cefivars))
   } else{
     vars.cefi <- read.csv(file.path(dir.cefi,file.cefivars))
+    message("CEFI file list read from ", file.path(dir.cefi,file.cefivars), ", saved ",
+            format(file.info(file.path(dir.cefi,file.cefivars))$mtime, "%Y-%m-%d"), " (", nrow(vars.cefi),
+            " files). Use refresh=TRUE to fetch the current list.")
   }
   return(vars.cefi)
 }
@@ -759,7 +766,7 @@ fn.pull_cefi = function(vars.cefi=vars.cefi, dir.cefi=dir.cefi, reg='northwest_a
     path.thredds <- file.path(path.downloads,vars.cefi$cefi_rel_path[i])
     file.nc = vars.cefi$cefi_filename[i]
     file.out = file.path(dir.cefi,file.nc)
-    file.nc.sub = gsub(".full.",".subset.",gsub(".nc",paste0("-",paste(abs(t(as.matrix(extent(depth)))),collapse="-"),".nc"), file.out))
+    file.nc.sub = file.path(dirname(file.out), sub(".full.",".subset.",sub("\\.nc$",paste0("-",paste(abs(t(raster::as.matrix(extent(depth)))),collapse="-"),".nc"), basename(file.out)), fixed=TRUE))
     
     #download full netcdf if needed----
     if(file.exists(file.out)){
@@ -894,6 +901,8 @@ fn.download_cefi_full_nc = function(vars.cefi=vars.cefi, dir.cefi=dir.cefi, reg=
 #' Ecospace basemap layer.
 #' @param make.climatology Logical.  TRUE (default) creates a 12-month climatology stack for
 #'   each variable.
+#' @param bbox Numeric vector (W,E,S,N) giving the area to cut from the netcdf.  \code{NULL}
+#'   (default) takes it from the extent of \code{depth}.
 #' @return A series of ascii files saved in dir.stdriver directory.
 #' @examples
 #' \dontrun{
@@ -905,8 +914,13 @@ fn.download_cefi_full_nc = function(vars.cefi=vars.cefi, dir.cefi=dir.cefi, reg=
 
 fn.netcdf2ascii_cefi <- function(nc.files=list.files(path=dir.cefi, pattern=".nc$", full.names=T), depth=depth,
                                  dir.stdriver=dir.stdriver, scalePP=TRUE, do.vars=NULL, 
-                                 make.monthly=TRUE, make.static=TRUE, make.climatology=TRUE){
+                                 make.monthly=TRUE, make.static=TRUE, make.climatology=TRUE, bbox=NULL){
   
+  #area to cut from the netcdf: an argument, not an object looked up in the calling session
+  if(is.null(bbox)){
+    e.depth <- raster::extent(depth)
+    bbox <- c(e.depth@xmin, e.depth@xmax, e.depth@ymin, e.depth@ymax)
+  }
   if(make.monthly){
   for(i in 1:length(nc.files)){
     #i=3
@@ -927,6 +941,19 @@ fn.netcdf2ascii_cefi <- function(nc.files=list.files(path=dir.cefi, pattern=".nc
     ntime <- length(time)
     refdate <- as.Date(gsub("[A-Za-z ]", "",nc$dim$time$units))
     nc.times <- seq.Date(from=refdate,by='month',length.out=ntime)
+    #the months above are assumed (one step per month from the reference date); check them
+    #against the file's own time values and stop if they disagree
+    time.unit <- sub(" since.*$", "", nc$dim$time$units)
+    time.div <- switch(time.unit, days=1, hours=24, seconds=86400, NA)
+    if(is.na(time.div)){
+      warning("Could not check the months in ", basename(nc.files[i]), ": time units are '", nc$dim$time$units, "'", call.=FALSE)
+    } else {
+      file.months <- format(refdate + floor(as.numeric(time)/time.div), "%Y%m")
+      if(!identical(file.months, format(nc.times, "%Y%m"))){
+        stop("The time values in ", basename(nc.files[i]), " are not one step per month from ", refdate,
+             ", so the months cannot be assumed. The file starts: ", paste(utils::head(file.months, 3), collapse=", "), call.=FALSE)
+      }
+    }
     # Find spatial indices for bbox
     lon_idx <- which(lon >= bbox[1] & lon <= bbox[2])
     lat_idx <- which(lat >= bbox[3] & lat <= bbox[4])
@@ -963,7 +990,7 @@ fn.netcdf2ascii_cefi <- function(nc.files=list.files(path=dir.cefi, pattern=".nc
         for(t in 1:nlyr(ras.v)){
           #t=1
           message(paste0(nc.vars,"--month ",t," of ",ntimes))
-          ras.t.filled <- fill_coastal_cells(ras.v[[t]])
+          ras.t.filled <- fill_coastal_cells(ras.v[[t]], mask=depth)
           ras.t <- mask(ras.t.filled,rast(depth))
           out.v <- addLayer(out.v, raster(ras.t))
           rm(ras.t, ras.t.filled); gc()
@@ -1138,7 +1165,7 @@ fn.netcdf2ascii_cefi <- function(nc.files=list.files(path=dir.cefi, pattern=".nc
           
           #create static map s
           st.mean_yr1 = calc(st.stack[[1:12]],fun=mean,na.rm=T)
-          st.mean_allyrs = mean(st.stack,na.rm=T)
+          st.mean_allyrs = raster::mean(st.stack,na.rm=T)
           #st.mean_yr1 = mean(rast(st.stack[[1:12]]), na.rm=T)
           #st.mean_allyrs = calc(st.stack,fun=mean,na.rm=T)
           
@@ -1248,8 +1275,6 @@ fn.pull_esacci <- function(dir.out = NULL,
   # sst.output_file <- file.path(dir.out,'esacci.SST.L4.combined.3_0.monthly')
   # sss.url = "https://data.cci.ceda.ac.uk/thredds/dodsC/esacci.SEASURFACESALINITY.15-days.L4.SSS.multi-sensor.multi-platform.GLOBAL-MERGED_OI_Monthly_CENTRED_15Day_0-25deg.5-5.r1"
   
-  # Setup function for CDS credentials (call this once)
-  setup_cds_credentials(user = cds_user, key = cds_key)
   
   # Create output directory if it doesn't exist
   if (!dir.exists(dir.out)) dir.create(dir.out)
@@ -1258,9 +1283,10 @@ fn.pull_esacci <- function(dir.out = NULL,
   if(!is.null(chl.output_file)){
   # Initialize storage
   all_data <- list()
+  months.failed <- character(0)
   
-  year_start <- max(year(startdate),1997)
-  year_end <- year(enddate)
+  year_start <- max(lubridate::year(startdate),1997)
+  year_end <- lubridate::year(enddate)
   
   ###Download data year, month loop----
   for(year in year_start:year_end){
@@ -1308,10 +1334,22 @@ fn.pull_esacci <- function(dir.out = NULL,
         
       }, error = function(e) {
         cat("  Error with", filename, ":", e$message, "\n")
+        months.failed <<- c(months.failed, paste(year, month_str, sep = "-"))
       })
       
     } #end month loop
   } #end year loop
+  
+  ###report what arrived----
+  months.got <- names(all_data)
+  cat("  Months asked for:", (year_end - year_start + 1)*12, "| fetched:", length(months.got), "| failed:", length(months.failed), "\n")
+  if(length(months.got) > 0){
+    #a failure before the first month fetched or after the last is a month the record does not
+    #hold (yet); a failure in between is a gap, and a file with a gap must not be saved
+    gaps <- months.failed[months.failed > months.got[1] & months.failed < months.got[length(months.got)]]
+    if(length(gaps) > 0) stop("Chlorophyll download failed for month(s) inside the record: ", paste(gaps, collapse=", "),
+                              ". Nothing was saved; run it again.", call.=FALSE)
+  }
   
   ###save netcdf----
   if (length(all_data) > 0) {
@@ -1365,17 +1403,19 @@ fn.pull_esacci <- function(dir.out = NULL,
   }
 #SST-CCI--------------------------------------------------------------------------------------------
   if(!is.null(sst.output_file)){
+  #ecmwfr is only needed here, so it is a suggested package rather than a required one
+  if (!requireNamespace("ecmwfr", quietly = TRUE)) stop("The SST download needs the 'ecmwfr' package: install.packages('ecmwfr')", call. = FALSE)
   #monthly SST data from CCI are provided by compernicus climate data store
-  start_year <- year(startdate)
-  end_year <- year(enddate)
+  start_year <- lubridate::year(startdate)
+  end_year <- lubridate::year(enddate)
   ###Authenticate user----
   #Set up CDS API credentials if provided
   if (!is.null(cds_user) && !is.null(cds_key)) {
-    wf_set_key(user = cds_user, key = cds_key)
+    ecmwfr::wf_set_key(user = cds_user, key = cds_key)
   }
   
   # Check if credentials are set
-  if (is.null(wf_get_key(user=cds_user))) {
+  if (is.null(ecmwfr::wf_get_key(user=cds_user))) {
     stop("CDS API credentials not found. Please set them using wf_set_key() or provide cds_user and cds_key arguments.")
   }
   ###Download data
@@ -1385,7 +1425,7 @@ fn.pull_esacci <- function(dir.out = NULL,
   months_formatted <- sprintf("%02d", months)
   
   #setup temporary folder to hold single month netcdf files
-  temp_folder <- file.path(dir.esacci,'sst_temp')
+  temp_folder <- file.path(dir.out,'sst_temp')
   #temp_folder <- "C:\\sst_temp"
   if(!dir.exists(temp_folder)) dir.create(temp_folder)
   
@@ -1412,7 +1452,7 @@ fn.pull_esacci <- function(dir.out = NULL,
     cat("Years:", paste(years[y], collapse = " to "), "\n")
     cat("Months:", paste(months_formatted, collapse = ", "), "\n")
     
-    result <- wf_request(
+    result <- ecmwfr::wf_request(
       request = request,
       user = cds_user,
       transfer = TRUE,
@@ -1489,7 +1529,7 @@ fn.pull_esacci <- function(dir.out = NULL,
                            longname = "Sea Surface Temperature")
   
   # Create file
-  outfile <- paste0(sst.output_file,"_",substr(basename(nc_files)[1],1,6),"_",substr(basename(nc_files)[length(nc_files)],1,6),".nc")
+  outfile <- paste0(if(dirname(sst.output_file)==".") file.path(dir.out,sst.output_file) else sst.output_file,"_",substr(basename(nc_files)[1],1,6),"_",substr(basename(nc_files)[length(nc_files)],1,6),".nc")
   nc_out <- nc_create(outfile, list(sst_var_def))
   
   # Write data
@@ -1526,8 +1566,8 @@ fn.pull_esacci <- function(dir.out = NULL,
   }
   #SSS-CCI--------------------------------------------------------------------------------------------
   if(!is.null(sss.output_file)){
-  startyear <- max(year(startdate),2010)
-  endyear <- min(year(enddate), 2023)
+  startyear <- max(lubridate::year(startdate),2010)
+  endyear <- min(lubridate::year(enddate), 2023)
   
   # OPeNDAP URL
   #base_url <- paste0(sss.url,"?lat[0:1:719],lon[0:1:1439],time[0:1:334],sss[0:1:334][0:1:719][0:1:1439]")
@@ -1652,8 +1692,8 @@ fn.make_static_maps <- function(dir.stdriver=dir.stdriver){
   #create average map
   #st.mean_allyrs = calc(st.stack,fun=mean,na.rm=T)
   #st.mean_yr1 = calc(st.stack[[1:12]],fun=mean,na.rm=T)
-  st.mean_allyrs = mean(rast(st.stack),na.rm=T)
-  st.mean_yr1 = mean(rast(st.stack[[1:12]]), na.rm=T)
+  st.mean_allyrs = terra::mean(rast(st.stack),na.rm=T)
+  st.mean_yr1 = terra::mean(rast(st.stack[[1:12]]), na.rm=T)
   
   #plot(st.mean_allyrs, colNA='black')
   #plot(st.mean_yr1, colNA='black')
@@ -1819,7 +1859,7 @@ fn.netcdf2ascii_esacci <- function(nc.files=list.files(path=dir.cefi, pattern=".
       for(t in 1:nlyr(ras.v)){
         #t=1
         message(paste0(nc.vars,"--month ",t," of ",ntimes))
-        ras.t.filled <- fill_coastal_cells(ras.v[[t]])
+        ras.t.filled <- fill_coastal_cells(ras.v[[t]], mask=depth)
         ras.t <- mask(ras.t.filled,rast(depth))
         out.v <- addLayer(out.v, raster(ras.t))
         rm(ras.t, ras.t.filled); gc()
