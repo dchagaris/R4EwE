@@ -710,12 +710,15 @@ fn.netcdf2ascii_glorys <- function(nc.files=list.files(dir.glorys,pattern=".nc$"
 #' @param file.cefivars Name of csv file to be created (or read) containing cefi variables. Default 
 #' is CEFI_vars.csv.
 #' @param region CEFI region nwa=northwest Atlantic, nep=northeast Pacific
+#' @param refresh Logical.  TRUE fetches the list from NOAA again and overwrites the saved csv.
+#'   FALSE (default) reads the saved csv when there is one, as before.  Either way a message
+#'   says which list is in use and when it was saved.
 #' @examples
 #' # example code:
 #' \dontrun{vars.cefi <- fn.get_cefi_vars(dir.cefi=dir.cefi, file.cefivars='CEFI_vars.csv', region='nwa')}
 #' @export
-fn.get_cefi_vars = function(dir.cefi=dir.cefi, file.cefivars='CEFI_vars.csv', region='nwa'){ 
-  if(!file.exists(file.path(dir.cefi,file.cefivars))){
+fn.get_cefi_vars = function(dir.cefi=dir.cefi, file.cefivars='CEFI_vars.csv', region='nwa', refresh=FALSE){ 
+  if(refresh | !file.exists(file.path(dir.cefi,file.cefivars))){
     #print("getting CEFI variable list");flush.consolse()
     if(region=='nwa'){
       vars.hcast =  rvest::read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.hindcast.html")
@@ -730,8 +733,12 @@ fn.get_cefi_vars = function(dir.cefi=dir.cefi, file.cefivars='CEFI_vars.csv', re
     
     vars.cefi <- rbind(vars.hcast, vars.refore, vars.fore, vars.decade)
     write.csv(vars.cefi,file.path(dir.cefi,file.cefivars), row.names=F)
+    message("CEFI file list fetched from NOAA PSL now (", nrow(vars.cefi), " files) and saved to ", file.path(dir.cefi,file.cefivars))
   } else{
     vars.cefi <- read.csv(file.path(dir.cefi,file.cefivars))
+    message("CEFI file list read from ", file.path(dir.cefi,file.cefivars), ", saved ",
+            format(file.info(file.path(dir.cefi,file.cefivars))$mtime, "%Y-%m-%d"), " (", nrow(vars.cefi),
+            " files). Use refresh=TRUE to fetch the current list.")
   }
   return(vars.cefi)
 }
