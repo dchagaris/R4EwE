@@ -1276,6 +1276,7 @@ fn.pull_esacci <- function(dir.out = NULL,
   if(!is.null(chl.output_file)){
   # Initialize storage
   all_data <- list()
+  months.failed <- character(0)
   
   year_start <- max(lubridate::year(startdate),1997)
   year_end <- lubridate::year(enddate)
@@ -1326,10 +1327,22 @@ fn.pull_esacci <- function(dir.out = NULL,
         
       }, error = function(e) {
         cat("  Error with", filename, ":", e$message, "\n")
+        months.failed <<- c(months.failed, paste(year, month_str, sep = "-"))
       })
       
     } #end month loop
   } #end year loop
+  
+  ###report what arrived----
+  months.got <- names(all_data)
+  cat("  Months asked for:", (year_end - year_start + 1)*12, "| fetched:", length(months.got), "| failed:", length(months.failed), "\n")
+  if(length(months.got) > 0){
+    #a failure before the first month fetched or after the last is a month the record does not
+    #hold (yet); a failure in between is a gap, and a file with a gap must not be saved
+    gaps <- months.failed[months.failed > months.got[1] & months.failed < months.got[length(months.got)]]
+    if(length(gaps) > 0) stop("Chlorophyll download failed for month(s) inside the record: ", paste(gaps, collapse=", "),
+                              ". Nothing was saved; run it again.", call.=FALSE)
+  }
   
   ###save netcdf----
   if (length(all_data) > 0) {
