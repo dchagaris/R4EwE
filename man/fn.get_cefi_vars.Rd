@@ -7,7 +7,8 @@
 fn.get_cefi_vars(
   dir.cefi = dir.cefi,
   file.cefivars = "CEFI_vars.csv",
-  region = "nwa"
+  region = "nwa",
+  refresh = FALSE
 )
 }
 \arguments{
@@ -17,6 +18,10 @@ fn.get_cefi_vars(
 is CEFI_vars.csv.}
 
 \item{region}{CEFI region nwa=northwest Atlantic, nep=northeast Pacific}
+
+\item{refresh}{Logical.  TRUE fetches the list from NOAA again and overwrites the saved csv.
+FALSE (default) reads the saved csv when there is one, as before.  Either way a message
+says which list is in use and when it was saved.}
 }
 \description{
 This function will get information on CEFI data and return a dataframe that can be
