@@ -894,6 +894,8 @@ fn.download_cefi_full_nc = function(vars.cefi=vars.cefi, dir.cefi=dir.cefi, reg=
 #' Ecospace basemap layer.
 #' @param make.climatology Logical.  TRUE (default) creates a 12-month climatology stack for
 #'   each variable.
+#' @param bbox Numeric vector (W,E,S,N) giving the area to cut from the netcdf.  \code{NULL}
+#'   (default) takes it from the extent of \code{depth}.
 #' @return A series of ascii files saved in dir.stdriver directory.
 #' @examples
 #' \dontrun{
@@ -905,8 +907,13 @@ fn.download_cefi_full_nc = function(vars.cefi=vars.cefi, dir.cefi=dir.cefi, reg=
 
 fn.netcdf2ascii_cefi <- function(nc.files=list.files(path=dir.cefi, pattern=".nc$", full.names=T), depth=depth,
                                  dir.stdriver=dir.stdriver, scalePP=TRUE, do.vars=NULL, 
-                                 make.monthly=TRUE, make.static=TRUE, make.climatology=TRUE){
+                                 make.monthly=TRUE, make.static=TRUE, make.climatology=TRUE, bbox=NULL){
   
+  #area to cut from the netcdf: an argument, not an object looked up in the calling session
+  if(is.null(bbox)){
+    e.depth <- raster::extent(depth)
+    bbox <- c(e.depth@xmin, e.depth@xmax, e.depth@ymin, e.depth@ymax)
+  }
   if(make.monthly){
   for(i in 1:length(nc.files)){
     #i=3
@@ -963,7 +970,7 @@ fn.netcdf2ascii_cefi <- function(nc.files=list.files(path=dir.cefi, pattern=".nc
         for(t in 1:nlyr(ras.v)){
           #t=1
           message(paste0(nc.vars,"--month ",t," of ",ntimes))
-          ras.t.filled <- fill_coastal_cells(ras.v[[t]])
+          ras.t.filled <- fill_coastal_cells(ras.v[[t]], mask=depth)
           ras.t <- mask(ras.t.filled,rast(depth))
           out.v <- addLayer(out.v, raster(ras.t))
           rm(ras.t, ras.t.filled); gc()
@@ -1385,7 +1392,7 @@ fn.pull_esacci <- function(dir.out = NULL,
   months_formatted <- sprintf("%02d", months)
   
   #setup temporary folder to hold single month netcdf files
-  temp_folder <- file.path(dir.esacci,'sst_temp')
+  temp_folder <- file.path(dir.out,'sst_temp')
   #temp_folder <- "C:\\sst_temp"
   if(!dir.exists(temp_folder)) dir.create(temp_folder)
   
@@ -1489,7 +1496,7 @@ fn.pull_esacci <- function(dir.out = NULL,
                            longname = "Sea Surface Temperature")
   
   # Create file
-  outfile <- paste0(sst.output_file,"_",substr(basename(nc_files)[1],1,6),"_",substr(basename(nc_files)[length(nc_files)],1,6),".nc")
+  outfile <- paste0(if(dirname(sst.output_file)==".") file.path(dir.out,sst.output_file) else sst.output_file,"_",substr(basename(nc_files)[1],1,6),"_",substr(basename(nc_files)[length(nc_files)],1,6),".nc")
   nc_out <- nc_create(outfile, list(sst_var_def))
   
   # Write data
@@ -1819,7 +1826,7 @@ fn.netcdf2ascii_esacci <- function(nc.files=list.files(path=dir.cefi, pattern=".
       for(t in 1:nlyr(ras.v)){
         #t=1
         message(paste0(nc.vars,"--month ",t," of ",ntimes))
-        ras.t.filled <- fill_coastal_cells(ras.v[[t]])
+        ras.t.filled <- fill_coastal_cells(ras.v[[t]], mask=depth)
         ras.t <- mask(ras.t.filled,rast(depth))
         out.v <- addLayer(out.v, raster(ras.t))
         rm(ras.t, ras.t.filled); gc()
