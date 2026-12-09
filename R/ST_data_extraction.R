@@ -934,6 +934,19 @@ fn.netcdf2ascii_cefi <- function(nc.files=list.files(path=dir.cefi, pattern=".nc
     ntime <- length(time)
     refdate <- as.Date(gsub("[A-Za-z ]", "",nc$dim$time$units))
     nc.times <- seq.Date(from=refdate,by='month',length.out=ntime)
+    #the months above are assumed (one step per month from the reference date); check them
+    #against the file's own time values and stop if they disagree
+    time.unit <- sub(" since.*$", "", nc$dim$time$units)
+    time.div <- switch(time.unit, days=1, hours=24, seconds=86400, NA)
+    if(is.na(time.div)){
+      warning("Could not check the months in ", basename(nc.files[i]), ": time units are '", nc$dim$time$units, "'", call.=FALSE)
+    } else {
+      file.months <- format(refdate + floor(as.numeric(time)/time.div), "%Y%m")
+      if(!identical(file.months, format(nc.times, "%Y%m"))){
+        stop("The time values in ", basename(nc.files[i]), " are not one step per month from ", refdate,
+             ", so the months cannot be assumed. The file starts: ", paste(utils::head(file.months, 3), collapse=", "), call.=FALSE)
+      }
+    }
     # Find spatial indices for bbox
     lon_idx <- which(lon >= bbox[1] & lon <= bbox[2])
     lat_idx <- which(lat >= bbox[3] & lat <= bbox[4])
