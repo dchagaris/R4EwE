@@ -43,7 +43,7 @@ fn.pull_glorys <- function(dir.out=dir.glorys,
   json.start = which(startsWith(raw.output,"{"))
   json.output = raw.output[json.start:length(raw.output)]
   json.str = paste(json.output, collapse = "\n")
-  json.data = fromJSON(json.str)
+  json.data = jsonlite::fromJSON(json.str)
   basetime = json.data$products$datasets[[1]]$versions[[1]]$parts[[1]]$services[[1]]$variables[[1]]$coordinates[[1]]$coordinate_unit
   basetime = as.Date(gsub("[A-Za-z()]", "", basetime))
   time.millisec = range(json.data$products$datasets[[1]]$versions[[1]]$parts[[1]]$services[[1]]$variables[[1]]$coordinates[[1]]$values[[1]])
@@ -83,7 +83,7 @@ fn.pull_glorys <- function(dir.out=dir.glorys,
   json.start = which(startsWith(raw.output,"{"))
   json.output = raw.output[json.start:length(raw.output)]
   json.str = paste(json.output, collapse = "\n")
-  json.data = fromJSON(json.str)
+  json.data = jsonlite::fromJSON(json.str)
   basetime = json.data$products$datasets[[1]]$versions[[1]]$parts[[1]]$services[[1]]$variables[[1]]$coordinates[[1]]$coordinate_unit
   basetime = as.Date(gsub("[A-Za-z()]", "", basetime))
   time.millisec = range(json.data$products$datasets[[1]]$versions[[1]]$parts[[1]]$services[[1]]$variables[[1]]$coordinates[[1]]$values[[1]])
@@ -486,7 +486,7 @@ fn.netcdf2ascii_glorys <- function(nc.files=list.files(dir.glorys,pattern=".nc$"
           
           #mean over water column----
           if(!nc.vars[v] %in% c('chl','no3','nppv','phyc')){
-            ras.m = mean(rast(brick1),na.rm=T)
+            ras.m = terra::mean(rast(brick1),na.rm=T)
             #ras.m = terra::weighted.mean(x=rast(brick1),w=zthickness, na.rm=T)
             ras.m = resample(ras.m,rast(depth))
             ras.m.filled <- fill_coastal_cells(ras.m)
@@ -664,7 +664,7 @@ fn.netcdf2ascii_glorys <- function(nc.files=list.files(dir.glorys,pattern=".nc$"
     
     #create static map s
     st.mean_yr1 = calc(st.stack[[1:12]],fun=mean,na.rm=T)
-    st.mean_allyrs = mean(st.stack,na.rm=T)
+    st.mean_allyrs = raster::mean(st.stack,na.rm=T)
     #st.mean_allyrs = calc(st.stack,fun=mean,na.rm=T)
     #st.mean_yr1 = mean(rast(st.stack[[1:12]]), na.rm=T)
     
@@ -718,15 +718,15 @@ fn.get_cefi_vars = function(dir.cefi=dir.cefi, file.cefivars='CEFI_vars.csv', re
   if(!file.exists(file.path(dir.cefi,file.cefivars))){
     #print("getting CEFI variable list");flush.consolse()
     if(region=='nwa'){
-      vars.hcast =  read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.hindcast.html")
-      vars.refore = read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.seasonal_reforecast.html")
-      vars.fore =   read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.seasonal_forecast.html")
-      vars.decade = read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.decadal_forecast.html")
+      vars.hcast =  rvest::read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.hindcast.html")
+      vars.refore = rvest::read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.seasonal_reforecast.html")
+      vars.fore =   rvest::read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.seasonal_forecast.html")
+      vars.decade = rvest::read_html("https://psl.noaa.gov/cefi_portal/data_index/cefi_data_indexing.Projects.CEFI.regional_mom6.cefi_portal.northwest_atlantic.full_domain.decadal_forecast.html")
     }
-    vars.hcast = html_table(vars.hcast, fill=T)[[1]]
-    vars.refore = html_table(vars.refore, fill=T)[[1]]
-    vars.fore = html_table(vars.fore, fill=T)[[1]]
-    vars.decade = html_table(vars.decade, fill=T)[[1]]
+    vars.hcast = rvest::html_table(vars.hcast, fill=T)[[1]]
+    vars.refore = rvest::html_table(vars.refore, fill=T)[[1]]
+    vars.fore = rvest::html_table(vars.fore, fill=T)[[1]]
+    vars.decade = rvest::html_table(vars.decade, fill=T)[[1]]
     
     vars.cefi <- rbind(vars.hcast, vars.refore, vars.fore, vars.decade)
     write.csv(vars.cefi,file.path(dir.cefi,file.cefivars), row.names=F)
@@ -759,7 +759,7 @@ fn.pull_cefi = function(vars.cefi=vars.cefi, dir.cefi=dir.cefi, reg='northwest_a
     path.thredds <- file.path(path.downloads,vars.cefi$cefi_rel_path[i])
     file.nc = vars.cefi$cefi_filename[i]
     file.out = file.path(dir.cefi,file.nc)
-    file.nc.sub = gsub(".full.",".subset.",gsub(".nc",paste0("-",paste(abs(t(as.matrix(extent(depth)))),collapse="-"),".nc"), file.out))
+    file.nc.sub = file.path(dirname(file.out), sub(".full.",".subset.",sub("\\.nc$",paste0("-",paste(abs(t(raster::as.matrix(extent(depth)))),collapse="-"),".nc"), basename(file.out)), fixed=TRUE))
     
     #download full netcdf if needed----
     if(file.exists(file.out)){
@@ -1138,7 +1138,7 @@ fn.netcdf2ascii_cefi <- function(nc.files=list.files(path=dir.cefi, pattern=".nc
           
           #create static map s
           st.mean_yr1 = calc(st.stack[[1:12]],fun=mean,na.rm=T)
-          st.mean_allyrs = mean(st.stack,na.rm=T)
+          st.mean_allyrs = raster::mean(st.stack,na.rm=T)
           #st.mean_yr1 = mean(rast(st.stack[[1:12]]), na.rm=T)
           #st.mean_allyrs = calc(st.stack,fun=mean,na.rm=T)
           
@@ -1259,8 +1259,8 @@ fn.pull_esacci <- function(dir.out = NULL,
   # Initialize storage
   all_data <- list()
   
-  year_start <- max(year(startdate),1997)
-  year_end <- year(enddate)
+  year_start <- max(lubridate::year(startdate),1997)
+  year_end <- lubridate::year(enddate)
   
   ###Download data year, month loop----
   for(year in year_start:year_end){
@@ -1365,17 +1365,19 @@ fn.pull_esacci <- function(dir.out = NULL,
   }
 #SST-CCI--------------------------------------------------------------------------------------------
   if(!is.null(sst.output_file)){
+  #ecmwfr is only needed here, so it is a suggested package rather than a required one
+  if (!requireNamespace("ecmwfr", quietly = TRUE)) stop("The SST download needs the 'ecmwfr' package: install.packages('ecmwfr')", call. = FALSE)
   #monthly SST data from CCI are provided by compernicus climate data store
-  start_year <- year(startdate)
-  end_year <- year(enddate)
+  start_year <- lubridate::year(startdate)
+  end_year <- lubridate::year(enddate)
   ###Authenticate user----
   #Set up CDS API credentials if provided
   if (!is.null(cds_user) && !is.null(cds_key)) {
-    wf_set_key(user = cds_user, key = cds_key)
+    ecmwfr::wf_set_key(user = cds_user, key = cds_key)
   }
   
   # Check if credentials are set
-  if (is.null(wf_get_key(user=cds_user))) {
+  if (is.null(ecmwfr::wf_get_key(user=cds_user))) {
     stop("CDS API credentials not found. Please set them using wf_set_key() or provide cds_user and cds_key arguments.")
   }
   ###Download data
@@ -1412,7 +1414,7 @@ fn.pull_esacci <- function(dir.out = NULL,
     cat("Years:", paste(years[y], collapse = " to "), "\n")
     cat("Months:", paste(months_formatted, collapse = ", "), "\n")
     
-    result <- wf_request(
+    result <- ecmwfr::wf_request(
       request = request,
       user = cds_user,
       transfer = TRUE,
@@ -1526,8 +1528,8 @@ fn.pull_esacci <- function(dir.out = NULL,
   }
   #SSS-CCI--------------------------------------------------------------------------------------------
   if(!is.null(sss.output_file)){
-  startyear <- max(year(startdate),2010)
-  endyear <- min(year(enddate), 2023)
+  startyear <- max(lubridate::year(startdate),2010)
+  endyear <- min(lubridate::year(enddate), 2023)
   
   # OPeNDAP URL
   #base_url <- paste0(sss.url,"?lat[0:1:719],lon[0:1:1439],time[0:1:334],sss[0:1:334][0:1:719][0:1:1439]")
@@ -1652,8 +1654,8 @@ fn.make_static_maps <- function(dir.stdriver=dir.stdriver){
   #create average map
   #st.mean_allyrs = calc(st.stack,fun=mean,na.rm=T)
   #st.mean_yr1 = calc(st.stack[[1:12]],fun=mean,na.rm=T)
-  st.mean_allyrs = mean(rast(st.stack),na.rm=T)
-  st.mean_yr1 = mean(rast(st.stack[[1:12]]), na.rm=T)
+  st.mean_allyrs = terra::mean(rast(st.stack),na.rm=T)
+  st.mean_yr1 = terra::mean(rast(st.stack[[1:12]]), na.rm=T)
   
   #plot(st.mean_allyrs, colNA='black')
   #plot(st.mean_yr1, colNA='black')
