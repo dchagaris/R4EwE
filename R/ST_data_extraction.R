@@ -1248,8 +1248,6 @@ fn.pull_esacci <- function(dir.out = NULL,
   # sst.output_file <- file.path(dir.out,'esacci.SST.L4.combined.3_0.monthly')
   # sss.url = "https://data.cci.ceda.ac.uk/thredds/dodsC/esacci.SEASURFACESALINITY.15-days.L4.SSS.multi-sensor.multi-platform.GLOBAL-MERGED_OI_Monthly_CENTRED_15Day_0-25deg.5-5.r1"
   
-  # Setup function for CDS credentials (call this once)
-  setup_cds_credentials(user = cds_user, key = cds_key)
   
   # Create output directory if it doesn't exist
   if (!dir.exists(dir.out)) dir.create(dir.out)
